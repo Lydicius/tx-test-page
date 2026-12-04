@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tx test page</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; max-width: 520px; }
+  input, button { font-size: 16px; width: 100%; margin: 6px 0; padding: 10px; box-sizing: border-box; }
+  pre { background: #f3f3f3; padding: 8px; white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+<h3>Wallet transaction test</h3>
+<p>Personal test page. Use only your own accounts and a tiny amount.</p>
+<label>Recipient (your own second address)</label>
+<input id="to" placeholder="0x...">
+<label>Value in wei (hex). Default 0x38d7ea4c68000 = 0.001 native coin</label>
+<input id="val" value="0x38d7ea4c68000">
+<button id="connect">1. Connect</button>
+<button id="plain">2a. Plain native send (no data)</button>
+<button id="call">2b. Contract-style call (data=0xdeadbeef) + value</button>
+<pre id="log"></pre>
+<script>
+  const log = (m) => { document.getElementById('log').textContent += m + '\n'; };
+  let from = null;
+  const eth = () => {
+    if (!window.ethereum) { log('window.ethereum missing: open this page in a wallet dApp browser'); throw new Error('no provider'); }
+    return window.ethereum;
+  };
+  document.getElementById('connect').onclick = async () => {
+    try {
+      const accs = await eth().request({ method: 'eth_requestAccounts' });
+      from = accs[0];
+      const chain = await eth().request({ method: 'eth_chainId' });
+      log('from=' + from + ' chainId=' + chain);
+    } catch (e) { log('connect error: ' + (e.message || e)); }
+  };
+  async function send(data) {
+    const to = document.getElementById('to').value.trim();
+    const value = document.getElementById('val').value.trim();
+    if (!from) { log('connect first'); return; }
+    if (!/^0x[0-9a-fA-F]{40}$/.test(to)) { log('bad recipient'); return; }
+    const tx = { from, to, value };
+    if (data) tx.data = data;
+    log('requesting eth_sendTransaction ' + JSON.stringify(tx));
+    try {
+      const hash = await eth().request({ method: 'eth_sendTransaction', params: [tx] });
+      log('tx hash: ' + hash + '  -> check value on the explorer');
+    } catch (e) { log('rejected/error: ' + (e.message || e)); }
+  }
+  document.getElementById('plain').onclick = () => send(null);
+  document.getElementById('call').onclick = () => send('0xdeadbeef');
+</script>
+</body>
+</html>
